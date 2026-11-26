@@ -1,5 +1,15 @@
 # Progress
 
+## Continuation — real Docker/PostgreSQL validation
+
+Docker Desktop's Linux engine was started and the application was built and run with PostgreSQL. Three opt-in integration tests passed: direct PostgreSQL confirmation of concurrent idempotency, application-container restart persistence, and a real database outage/recovery. An external business smoke test passed after recovery. The existing eight local tests also pass; default discovery skips the three Docker-dependent checks unless explicitly enabled.
+
+The first container startup encountered an existing listener on port 8080. Compose now accepts API_BIND_PORT, and the dedicated test stack used loopback port 18081 without disrupting that listener. Test containers and their network were stopped/removed after validation; the synthetic named volume was retained.
+
+Observed runtime versions, PostgreSQL image digest, application image identity, non-root UID, and check results are recorded in [container-validation.json](docs/container-validation.json). These identify the tested artifacts; the Dockerfile's base tag and requirements range are still not fully release-locked. This check does not establish production readiness, AWS provisioning, controlled releases, or rollback.
+
+Next: pin the tested dependency/base-image artifacts, add versioned schema migrations, and build the local release manifest/state machine before cloud deployment. The initial record below describes the earlier SQLite-only batch.
+
 ## 2026-11-27 — first local implementation milestone
 
 Implemented:

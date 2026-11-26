@@ -1,0 +1,21 @@
+{
+  "backend": "PostgreSQL",
+  "project": "codex-p01-check",
+  "host_port": 18081,
+  "postgres_image": "postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9",
+  "postgres_version": "17.12 (Debian 17.12-1.pgdg13+1)",
+  "application_image_id": "a02f1543deb131ec5fd6f4f2f05663982d7c2bd249342ae3456edf3615a0b4d2",
+  "python_version": "Python 3.13.18",
+  "psycopg_version": "3.3.9",
+  "application_uid": "10001",
+  "unit_tests_passed": 8,
+  "postgres_integration_tests_passed": 3,
+  "business_smoke": "PASS",
+  "checks": [
+    "four concurrent same-key requests persisted exactly once in PostgreSQL",
+    "conflicting idempotency payload rejected",
+    "record retained after application container restart",
+    "database outage makes readiness and business fail while liveness remains healthy",
+    "database restart restores readiness and successful business operation"
+  ]
+}

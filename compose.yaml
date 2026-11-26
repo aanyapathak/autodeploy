@@ -15,7 +15,7 @@ services:
   api:
     build: .
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${API_BIND_PORT:-8080}:8080"
     environment:
       DATABASE_URL: postgresql://reference:local-development-only@db:5432/requests
       COMMIT_SHA: ${COMMIT_SHA:-local}

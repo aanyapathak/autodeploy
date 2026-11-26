@@ -71,14 +71,33 @@ docker compose logs api
 docker compose down
 ```
 
-`down` preserves the volume. Do not add `--volumes` unless intentionally deleting this development dataset. Docker/PostgreSQL integration is supplied but **not verified on the authoring host**, whose Linux Docker daemon was unavailable. The actual local acceptance tests use SQLite. Before accepting PostgreSQL support, run this sequence, retrieve a pre-restart record, and repeat the idempotency/failure cases against PostgreSQL.
+`down` preserves the volume. Do not add `--volumes` unless intentionally deleting this development dataset. The default local acceptance tests use SQLite. PostgreSQL container validation has a separate opt-in suite described below; its execution status is recorded in PROGRESS.md.
+
+### Opt-in PostgreSQL lifecycle tests
+
+Use the dedicated synthetic test stack below. These three tests restart the API and stop/restart PostgreSQL, so run them only against this isolated development stack. They verify the API is configured for PostgreSQL, query PostgreSQL directly to check exactly one persisted idempotency result, verify persistence across API restart, and check liveness/readiness/business behavior during an actual database outage and recovery.
+
+```powershell
+$env:API_BIND_PORT='18081'
+docker compose -p codex-p01-check up --build -d --wait --wait-timeout 120
+$env:RUN_POSTGRES_INTEGRATION='1'
+try {
+    python -m unittest discover -s tests -p test_postgres_integration.py -v
+} finally {
+    Remove-Item Env:RUN_POSTGRES_INTEGRATION -ErrorAction SilentlyContinue
+    docker compose -p codex-p01-check down
+    Remove-Item Env:API_BIND_PORT -ErrorAction SilentlyContinue
+}
+```
+
+The integration stack publishes only loopback port 18081, independently of the default development port 8080. If needed, select another free port with API_BIND_PORT. Tests create synthetic records and retain the named database volume. Default test discovery skips these three tests unless explicitly enabled; skipped tests do not count as validation of PostgreSQL behavior.
 
 For a manually supplied PostgreSQL database, install `python -m pip install -r requirements.txt` and set `DATABASE_URL`. The requirements range and container tags still need an integration-tested lock file/image digests before release builds.
 
-Environment: `HOST`, `PORT`, `DATABASE_URL`, `COMMIT_SHA`, `IMAGE_VERSION`, `CONFIGURATION_VERSION`. Avoid putting real credentials in shell history or Git.
+Environment: `HOST`, `PORT`, `DATABASE_URL`, `COMMIT_SHA`, `IMAGE_VERSION`, `CONFIGURATION_VERSION`. Compose additionally accepts `API_BIND_PORT` for its loopback host port. Avoid putting real credentials in shell history or Git.
 
 ## Boundaries and next milestone
 
 This is a local reference application, using Python's development HTTP server. It has no authentication, production concurrency controls, cloud infrastructure, release controller, or rollback implementation yet. Do not expose it publicly. Schema creation is an initial idempotent migration; a versioned migration runner is future work.
 
-Next: validate the PostgreSQL container path, lock artifacts, introduce explicit migration versioning, then implement Terraform infrastructure and immutable release manifests. No AWS resources have been provisioned.
+The PostgreSQL container path has passed the opt-in checks; measured artifact identities and results are in [container-validation.json](docs/container-validation.json). Next: lock artifacts, introduce explicit migration versioning, then implement Terraform infrastructure and immutable release manifests. No AWS resources have been provisioned.
