@@ -1,0 +1,2 @@
+# Only needed for PostgreSQL; local SQLite path uses Python's standard library.
+psycopg[binary]>=3.2,<4

@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: reference
+      POSTGRES_PASSWORD: local-development-only
+      POSTGRES_DB: requests
+    volumes:
+      - request-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reference -d requests"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DATABASE_URL: postgresql://reference:local-development-only@db:5432/requests
+      COMMIT_SHA: ${COMMIT_SHA:-local}
+      IMAGE_VERSION: ${IMAGE_VERSION:-development}
+      CONFIGURATION_VERSION: local-compose-1
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+volumes:
+  request-data:
