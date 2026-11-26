@@ -1,0 +1,1 @@
+"""Deployment platform reference application."""
