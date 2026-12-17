@@ -121,6 +121,7 @@ export interface DeployPreviewResponse {
   current: {
     release_id: string | null;
     artifact_id: string | null;
+    display_name?: string | null;
     image_digest: string | null;
     configuration_version: string | null;
     schema_version: number | null;

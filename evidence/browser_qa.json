@@ -1,5 +1,5 @@
 {
-  "base_url": "http://127.0.0.1:51464",
+  "base_url": "http://127.0.0.1:58306",
   "console_errors": [],
   "page_errors": [],
   "steps": [
@@ -7,8 +7,9 @@
     "Healthy deploy succeeded in second session at 1024x768",
     "Stale deployment review rejected with 409, displayed new revision, and refreshed cleanly",
     "Side-by-side deploy preview rendered for broken candidate",
-    "Broken release auto-rolled back and verified externally; outcome displayed above logs",
+    "Broken release auto-rolled back and verified externally; readable build name visible above closed logs and matched API record",
     "Page reload on deep Release Detail route preserved UI state",
-    "Mobile 390px viewer journey, navigation menu, and stacked release detail verified"
+    "Mobile 390px viewer journey, navigation menu, and stacked release detail verified",
+    "Empty-account first-time admin bootstrap and empty overview state verified"
   ]
 }

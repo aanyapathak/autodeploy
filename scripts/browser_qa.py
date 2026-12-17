@@ -119,8 +119,17 @@ def run_browser_qa():
                 page.click("text=Apply to Test site")
                 page.wait_for_selector("text=ROLLED_BACK", timeout=15000)
                 page.wait_for_selector("text=Verified externally")
+                # Confirm viewer-readable build name & live version are visible WITHOUT opening technical logs
+                page.wait_for_selector("text=Service Request API v1.1 (Healthy update)")
+                assert page.locator("details").last.get_attribute("open") is None
+                # Verify displayed release ID against the live API record
+                rel_heading = page.locator("h1.page-title").inner_text()
+                rel_id = rel_heading.replace("Release ", "").strip()
+                api_rel = page.evaluate(f"fetch('/api/releases/{rel_id}').then(r => r.json())")
+                assert api_rel["release"]["release_id"] == rel_id
+                assert api_rel["release"]["status"] == "ROLLED_BACK"
                 page.screenshot(path=str(screenshots_dir / "03_desktop_release_detail_recovered.png"), full_page=True)
-                results["steps"].append("Broken release auto-rolled back and verified externally; outcome displayed above logs")
+                results["steps"].append("Broken release auto-rolled back and verified externally; readable build name visible above closed logs and matched API record")
 
                 # Refresh on Release Detail route to verify SPA routing works on reload
                 page.reload(wait_until="networkidle")
@@ -149,6 +158,39 @@ def run_browser_qa():
                 mpage.screenshot(path=str(screenshots_dir / "05_mobile_release_detail.png"), full_page=True)
                 results["steps"].append("Mobile 390px viewer journey, navigation menu, and stacked release detail verified")
                 mctx.close()
+
+                # 3. Empty-account fresh-instance bootstrap & empty overview check
+                empty_app = create_platform_app(
+                    database_url="sqlite:///" + str(tmp_path / "empty_qa.sqlite3"),
+                    data_dir=tmp_path / "empty_runtime",
+                    seed_demo=False,
+                    seed_accounts=False,
+                )
+                empty_port = _free_port()
+                empty_srv = uvicorn.Server(uvicorn.Config(empty_app, host="127.0.0.1", port=empty_port, log_level="warning"))
+                empty_thr = Thread(target=empty_srv.run, daemon=True)
+                empty_thr.start()
+                dl = time.monotonic() + 15
+                while not empty_srv.started and time.monotonic() < dl:
+                    time.sleep(0.1)
+                try:
+                    ectx = browser.new_context(viewport={"width": 1440, "height": 900})
+                    epage = ectx.new_page()
+                    epage.on("console", lambda m: results["console_errors"].append(m.text) if m.type == "error" else None)
+                    epage.on("pageerror", lambda e: results["page_errors"].append(str(e)))
+                    epage.goto(f"http://127.0.0.1:{empty_port}", wait_until="networkidle")
+                    epage.wait_for_selector("text=First-time setup: create the initial administrator account.")
+                    epage.fill("#auth-user", "firstadmin")
+                    epage.fill("#auth-pass", "FirstAdmin!2026")
+                    epage.click("button[type='submit']")
+                    epage.wait_for_selector("text=No updates recorded yet.")
+                    epage.screenshot(path=str(screenshots_dir / "07_desktop_empty_account.png"), full_page=True)
+                    results["steps"].append("Empty-account first-time admin bootstrap and empty overview state verified")
+                    ectx.close()
+                finally:
+                    empty_srv.should_exit = True
+                    empty_thr.join(5)
+
                 browser.close()
         finally:
             server.should_exit = True

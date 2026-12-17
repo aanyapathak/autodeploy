@@ -107,11 +107,17 @@ class ReleaseController:
         live_schema = self._live_app_schema_version(env_rec, adapter)
         compatible, compat_reason = check_schema_compatibility(art["compatible_schema_range"], live_schema)
         routed = adapter.read_routed_state(environment)
+        current_art = (
+            self.store.get_artifact(env_rec["current_artifact_id"])
+            if env_rec.get("current_artifact_id")
+            else None
+        )
         return {
             "environment": {**env_rec, "environment": env_rec["name"]},
             "current": {
                 "release_id": env_rec["current_release_id"],
                 "artifact_id": env_rec["current_artifact_id"],
+                "display_name": current_art["display_name"] if current_art else None,
                 "image_digest": env_rec["current_digest"],
                 "configuration_version": env_rec["current_config_version"],
                 "schema_version": env_rec["current_schema_version"],

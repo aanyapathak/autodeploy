@@ -730,6 +730,9 @@ export function App() {
                       <div className="gate-card">
                         <h3 style={{ marginTop: 0 }}>Version visitors see</h3>
                         <p>
+                          <strong>Build:</strong> {preview.current.display_name || 'Not deployed yet'}
+                        </p>
+                        <p>
                           <strong>Digest:</strong> <CopyDigest value={preview.current.image_digest} />
                         </p>
                         <p>
@@ -918,6 +921,13 @@ export function App() {
                   </div>
                   <div>
                     <strong>Version visitors see now:</strong>{' '}
+                    <span>
+                      {artifacts.find(
+                        (a) =>
+                          a.image_digest ===
+                          (selectedRelease.routed_state?.routed_digest || selectedRelease.release.routed_digest)
+                      )?.display_name || 'Current build'}
+                    </span>{' '}
                     <CopyDigest
                       value={selectedRelease.routed_state?.routed_digest || selectedRelease.release.routed_digest}
                     />
