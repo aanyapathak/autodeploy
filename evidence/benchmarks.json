@@ -7,142 +7,142 @@
   "recovered_count": 4,
   "recovery_failed_count": 1,
   "deploy_time_seconds": {
-    "p50": 0.44,
-    "p95": 0.479,
-    "max": 0.479
+    "p50": 0.483,
+    "p95": 0.567,
+    "max": 0.567
   },
   "recovery_verification_seconds": {
-    "p50": 0.084,
-    "p95": 0.148,
-    "max": 0.148
+    "p50": 0.1225,
+    "p95": 0.161,
+    "max": 0.161
   },
   "background_load": {
-    "total_requests": 216,
+    "total_requests": 164,
     "error_count": 0,
     "error_rate": 0.0
   },
   "success_runs": [
     {
       "run": 1,
-      "release_id": "rel-b87342ff0594",
+      "release_id": "rel-ea21d1d71351",
       "artifact_id": "v2",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.372
+      "deploy_seconds": 0.337
     },
     {
       "run": 2,
-      "release_id": "rel-1625fd213d8d",
+      "release_id": "rel-c988dc0fe9b3",
       "artifact_id": "v1",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.471
+      "deploy_seconds": 0.482
     },
     {
       "run": 3,
-      "release_id": "rel-280840993553",
+      "release_id": "rel-1ebbf2c062e7",
       "artifact_id": "v2",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.449
+      "deploy_seconds": 0.494
     },
     {
       "run": 4,
-      "release_id": "rel-b21999bec342",
+      "release_id": "rel-f7d4bce70d28",
       "artifact_id": "v1",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.393
+      "deploy_seconds": 0.459
     },
     {
       "run": 5,
-      "release_id": "rel-59a555aa9d1b",
+      "release_id": "rel-5a13ce66c327",
       "artifact_id": "v2",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.479
+      "deploy_seconds": 0.538
     },
     {
       "run": 6,
-      "release_id": "rel-424c444ecbbc",
+      "release_id": "rel-cfb08d327a50",
       "artifact_id": "v1",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.437
+      "deploy_seconds": 0.524
     },
     {
       "run": 7,
-      "release_id": "rel-a3b1e0629f30",
+      "release_id": "rel-8edb575dbbef",
       "artifact_id": "v2",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.443
+      "deploy_seconds": 0.484
     },
     {
       "run": 8,
-      "release_id": "rel-647b2f40f927",
+      "release_id": "rel-460d7c4d6b4e",
       "artifact_id": "v1",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.396
+      "deploy_seconds": 0.567
     },
     {
       "run": 9,
-      "release_id": "rel-bc03b3d33c61",
+      "release_id": "rel-b79ec983a445",
       "artifact_id": "v2",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.472
+      "deploy_seconds": 0.457
     },
     {
       "run": 10,
-      "release_id": "rel-7f404340488d",
+      "release_id": "rel-208e22179be9",
       "artifact_id": "v1",
       "status": "SUCCEEDED",
-      "deploy_seconds": 0.397
+      "deploy_seconds": 0.402
     }
   ],
   "failure_runs": [
     {
       "scenario": "business_failure_green_liveness",
-      "release_id": "rel-db3f223f4374",
+      "release_id": "rel-f182021b3993",
       "status": "ROLLED_BACK",
       "failed_gate": "business_smoke_test",
       "recovery_verified": true,
-      "detection_delay_seconds": 0.292,
-      "recovery_verification_seconds": 0.101,
-      "total_seconds": 0.463
+      "detection_delay_seconds": 0.365,
+      "recovery_verification_seconds": 0.161,
+      "total_seconds": 0.59
     },
     {
       "scenario": "readiness_failure",
-      "release_id": "rel-2a057ff90e1e",
+      "release_id": "rel-79730bcb0a0a",
       "status": "ROLLED_BACK",
       "failed_gate": "readiness_probe",
       "recovery_verified": true,
-      "detection_delay_seconds": 0.24,
-      "recovery_verification_seconds": 0.148,
-      "total_seconds": 0.46
+      "detection_delay_seconds": 0.215,
+      "recovery_verification_seconds": 0.057,
+      "total_seconds": 0.323
     },
     {
       "scenario": "startup_failure",
-      "release_id": "rel-5961c1c88916",
+      "release_id": "rel-e342c613c087",
       "status": "ROLLED_BACK",
       "failed_gate": "deployment_stability",
       "recovery_verified": true,
-      "detection_delay_seconds": 0.163,
-      "recovery_verification_seconds": 0.067,
-      "total_seconds": 0.315
+      "detection_delay_seconds": 0.293,
+      "recovery_verification_seconds": 0.11,
+      "total_seconds": 0.464
     },
     {
       "scenario": "slow_response_timeout",
-      "release_id": "rel-a4d34d2fdddd",
+      "release_id": "rel-04e7dffeb05d",
       "status": "ROLLED_BACK",
       "failed_gate": "business_smoke_test",
       "recovery_verified": true,
-      "detection_delay_seconds": 0.188,
-      "recovery_verification_seconds": 0.065,
-      "total_seconds": 0.327
+      "detection_delay_seconds": 0.199,
+      "recovery_verification_seconds": 0.135,
+      "total_seconds": 0.41
     },
     {
       "scenario": "recovery_itself_fails",
-      "release_id": "rel-2df5bbc47772",
+      "release_id": "rel-a0d4df125f68",
       "status": "RECOVERY_FAILED",
       "failed_gate": "business_smoke_test",
       "recovery_verified": false,
-      "detection_delay_seconds": 0.311,
-      "recovery_verification_seconds": 0.468,
-      "total_seconds": 0.863
+      "detection_delay_seconds": 0.209,
+      "recovery_verification_seconds": 0.543,
+      "total_seconds": 0.807
     }
   ]
 }
