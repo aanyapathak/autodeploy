@@ -373,7 +373,9 @@ class ReleaseController:
                     lease["generation"],
                     fault_override=fault_override,
                 )
-            except (RuntimeError, TargetAllowlistError, FencingError) as exc:
+            except FencingError:
+                raise
+            except (RuntimeError, TargetAllowlistError) as exc:
                 record_gate("deployment_stability", False, f"Candidate startup failed: {exc}", (time.monotonic() - g_t0) * 1000)
                 failed_gate = "deployment_stability"
                 failure_reason = str(exc)
@@ -530,6 +532,36 @@ class ReleaseController:
 
         except SimulatedCrashError:
             raise
+        except FencingError as exc:
+            detect_elapsed = round(time.monotonic() - t_start, 3)
+            timings["deploy_seconds"] = detect_elapsed
+            timings["total_seconds"] = detect_elapsed
+            routed = adapter.read_routed_state(environment)
+            record_gate("fenced_route_switch", False, f"Stale lease fenced: {exc}", 0.0)
+            add_log(f"Stale worker fenced without mutating external route: {exc}")
+            self.store.update_release(
+                release_id,
+                failed_gate="fenced_route_switch",
+                failure_reason=str(exc),
+                routed_digest=routed.get("routed_digest"),
+                routed_slot=routed.get("routed_slot"),
+                rollback_reason="fenced_stale_worker_no_mutation",
+                recovery_verified=False,
+                timings=timings,
+                gates=gates,
+                logs=logs,
+                finished_at=_utc_now(),
+            )
+            self._transition(
+                release_id,
+                current_status,
+                "FAILED",
+                gate_name="fenced_route_switch",
+                outcome="FAIL",
+                reason=str(exc),
+                routed_digest=routed.get("routed_digest"),
+            )
+            return self.store.get_release(release_id)
         except Exception as exc:
             if not failed_gate:
                 failed_gate = "controller_execution"

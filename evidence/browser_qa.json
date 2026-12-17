@@ -1,9 +1,11 @@
 {
-  "base_url": "http://127.0.0.1:49750",
+  "base_url": "http://127.0.0.1:49176",
   "console_errors": [],
   "page_errors": [],
   "steps": [
     "Desktop overview loaded for operator",
+    "Healthy deploy succeeded in second session at 1024x768",
+    "Stale deployment review rejected with 409, displayed new revision, and refreshed cleanly",
     "Side-by-side deploy preview rendered for broken candidate",
     "Broken release auto-rolled back and verified externally; outcome displayed above logs",
     "Page reload on deep Release Detail route preserved UI state",

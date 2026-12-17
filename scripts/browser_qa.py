@@ -54,10 +54,16 @@ def run_browser_qa():
                 except Exception:
                     browser = pw.chromium.launch(headless=True)
 
-                # 1. Desktop 1440x900 operator journey (Overview -> Deploy healthy -> Deploy broken & verify recovery -> Refresh)
+                # 1. Desktop 1440x900 operator journey (Overview -> Stale review check -> Healthy deploy -> Broken deploy & verify recovery -> Refresh)
                 ctx = browser.new_context(viewport={"width": 1440, "height": 900})
                 page = ctx.new_page()
-                page.on("console", lambda m: results["console_errors"].append(m.text) if m.type == "error" else None)
+                allow_409_phase = False
+                def on_console(msg):
+                    if msg.type == "error":
+                        if allow_409_phase and "409 (Conflict)" in msg.text:
+                            return
+                        results["console_errors"].append(msg.text)
+                page.on("console", on_console)
                 page.on("pageerror", lambda e: results["page_errors"].append(str(e)))
 
                 page.goto(base_url, wait_until="networkidle")
@@ -68,9 +74,42 @@ def run_browser_qa():
                 page.screenshot(path=str(screenshots_dir / "01_desktop_overview.png"), full_page=True)
                 results["steps"].append("Desktop overview loaded for operator")
 
-                # Start "Try an app update safely"
+                # Stale review test: open preview in Tab 1, advance environment in Tab 2 (admin), then submit stale Tab 1!
                 page.click("text=Try an app update safely")
                 page.wait_for_selector("text=Step 1 — Choose destination and build")
+                page.select_option("#deploy-art-select", "app-v2-good")
+                page.click("text=Review update")
+                page.wait_for_selector("text=Version visitors see")
+
+                # Second operator/admin advances test-site behind the scenes
+                ctx2 = browser.new_context(viewport={"width": 1024, "height": 768})
+                page2 = ctx2.new_page()
+                page2.goto(base_url, wait_until="networkidle")
+                page2.fill("#auth-user", "admin")
+                page2.fill("#auth-pass", "AdminPass!2026")
+                page2.click("button[type='submit']")
+                page2.wait_for_selector("text=Overview — Which version is live?")
+                page2.click("text=Try an app update safely")
+                page2.select_option("#deploy-art-select", "app-v2-good")
+                page2.click("text=Review update")
+                page2.wait_for_selector("text=Apply to Test site")
+                page2.click("text=Apply to Test site")
+                page2.wait_for_selector("text=SUCCEEDED", timeout=15000)
+                ctx2.close()
+                results["steps"].append("Healthy deploy succeeded in second session at 1024x768")
+
+                # Now submit stale review in Tab 1 and verify it rejects with new revision shown
+                allow_409_phase = True
+                page.click("text=Apply to Test site")
+                page.wait_for_selector("text=Environment changed during review:")
+                allow_409_phase = False
+                page.screenshot(path=str(screenshots_dir / "06_desktop_stale_review_rejected.png"), full_page=True)
+                page.click("text=Refresh preview")
+                page.wait_for_selector("text=sha256:2222222")
+                results["steps"].append("Stale deployment review rejected with 409, displayed new revision, and refreshed cleanly")
+
+                # Now deploy broken release from refreshed preview & verify auto-recovery
+                page.click("text=Back and edit")
                 page.select_option("#deploy-art-select", "app-v3-broken-business")
                 page.click("text=Review update")
                 page.wait_for_selector("text=Version visitors see")

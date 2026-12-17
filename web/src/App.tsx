@@ -232,10 +232,13 @@ export function App() {
     setGlobalError(null);
     setStaleConflict(null);
     try {
-      const prev = await apiFetch<DeployPreviewResponse>('/api/deploy/preview', {
-        method: 'POST',
-        body: JSON.stringify({ environment: deployEnv, artifact_id: deployArtifact }),
-      });
+      const [prev] = await Promise.all([
+        apiFetch<DeployPreviewResponse>('/api/deploy/preview', {
+          method: 'POST',
+          body: JSON.stringify({ environment: deployEnv, artifact_id: deployArtifact }),
+        }),
+        loadWorkspace(),
+      ]);
       setPreview(prev);
       setDeployIdemKey(`ui-${deployEnv}-${deployArtifact}-${Date.now()}`);
       setDeployStep('preview');
@@ -264,9 +267,14 @@ export function App() {
       navigate('releases', res.release.release_id);
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 409 && err.code === 'stale_deployment_review') {
+        const curRel = String(err.details.current_release_id || 'updated');
+        const curDig = shortDigest(String(err.details.current_digest || ''));
         setStaleConflict(
-          `${err.message} Live digest is now ${shortDigest(String(err.details.current_digest || ''))}. Refresh preview to review the updated site.`
+          `${err.message} Current release is now ${curRel} (${curDig}). Refresh preview to review the updated target before applying.`
         );
+      } else if (err instanceof ApiRequestError && err.status === 401) {
+        setGlobalError('Your session expired. Sign in again to re-verify your changes before applying.');
+        setAuth({ authenticated: false, needs_bootstrap: false, user: null });
       } else {
         setGlobalError(err instanceof Error ? err.message : 'Deployment failed');
       }

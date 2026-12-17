@@ -202,6 +202,41 @@ class ControllerAndRecoveryTests(unittest.TestCase):
             self.runner.switch_slot("test-site", "green", stale_lease["lease_token"], stale_lease["generation"])
         self.store.release_lease("test-site", force=True)
 
+    def test_held_worker_at_switch_boundary_is_fenced_and_previous_serves_during_validation(self):
+        self.ctrl.submit_release(environment="test-site", artifact_id="v1-good", actor="op1", observation_seconds=0.01)
+        ext_url = self.store.get_environment("test-site")["external_url"]
+        observed_during_validation = {}
+
+        def hold_and_supersede(lease, _candidate):
+            # Confirm previous version (v1-good) is still serving externally during candidate validation
+            observed_during_validation["smoke"] = run_smoke(ext_url, expected_digest=DIGEST_V1)
+            # Expire worker's lease and let a newer lease take ownership before switch_route runs
+            with self.store.connection() as conn:
+                conn.execute(
+                    self.store.sql("UPDATE environment_leases SET expires_at = ? WHERE environment = ?"),
+                    ("2020-01-01T00:00:00+00:00", "test-site"),
+                )
+            newer = self.store.acquire_lease("test-site", "newer-tok", "worker-new", "2099-01-01T00:00:00+00:00")
+            observed_during_validation["newer_gen"] = newer["generation"]
+
+        fenced_rel, _ = self.ctrl.submit_release(
+            environment="test-site",
+            artifact_id="v2-good",
+            actor="op-stale",
+            observation_seconds=0.01,
+            test_hooks={"before_switch": hold_and_supersede},
+        )
+        self.assertEqual(observed_during_validation["smoke"]["status"], "PASS")
+        self.assertEqual(fenced_rel["status"], "FAILED")
+        self.assertEqual(fenced_rel["failed_gate"], "fenced_route_switch")
+        self.assertEqual(fenced_rel["routed_digest"], DIGEST_V1)
+        # Newer worker's lease must still be intact and external route must still serve v1-good
+        active_lease = self.store.get_lease("test-site")
+        self.assertIsNone(active_lease["released_at"])
+        self.assertEqual(active_lease["lease_token"], "newer-tok")
+        self.assertEqual(self.adapter.read_routed_state("test-site")["routed_digest"], DIGEST_V1)
+        self.store.release_lease("test-site", force=True)
+
     def test_crash_after_switch_and_restart_reconciliation(self):
         self.ctrl.submit_release(environment="test-site", artifact_id="v1-good", actor="op1", observation_seconds=0.01)
         with self.assertRaises(SimulatedCrashError):
