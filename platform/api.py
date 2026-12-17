@@ -565,6 +565,7 @@ def create_platform_app(
             idempotency_key=body.get("idempotency_key") or request.headers.get("idempotency-key"),
             expected_generation=body.get("expected_generation"),
             pre_existing_record_id=body.get("pre_existing_record_id"),
+            reason=body.get("reason"),
         )
         store.record_audit(
             audit_id=f"aud-{uuid4().hex[:12]}",

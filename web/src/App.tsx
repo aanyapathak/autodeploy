@@ -67,10 +67,14 @@ export function App() {
   const [rollbackPreview, setRollbackPreview] = useState<{
     target: Artifact | null;
     target_release_id: string | null;
+    current_release_id?: string | null;
+    already_at_target?: boolean;
     schema_compatible: boolean;
     compatibility_reason: string;
     expected_generation: number;
+    checked_at?: string;
   } | null>(null);
+  const [rollbackReason, setRollbackReason] = useState('Operator rollback review');
   const [selectedArtifact, setSelectedArtifact] = useState<Artifact | null>(null);
 
   // Operations & Settings
@@ -291,6 +295,7 @@ export function App() {
         body: JSON.stringify({
           environment,
           expected_generation: expectedGeneration,
+          reason: rollbackReason,
           idempotency_key: `rb-${environment}-${Date.now()}`,
         }),
       });
@@ -298,7 +303,12 @@ export function App() {
       await loadReleaseDetail(res.release.release_id);
       navigate('releases', res.release.release_id);
     } catch (err) {
-      setGlobalError(err instanceof Error ? err.message : 'Rollback failed');
+      if (err instanceof ApiRequestError && err.status === 409) {
+        setGlobalError(`${err.message} Refresh release state before retrying rollback.`);
+        if (detailId) void loadReleaseDetail(detailId);
+      } else {
+        setGlobalError(err instanceof Error ? err.message : 'Rollback failed');
+      }
     }
   };
 
@@ -955,24 +965,70 @@ export function App() {
                     <strong>Deploy duration:</strong>{' '}
                     {selectedRelease.release.timings.deploy_seconds ?? '—'} s
                   </p>
+                  {selectedRelease.release.timings.detection_delay_seconds !== undefined && (
+                    <p>
+                      <strong>Detection delay:</strong>{' '}
+                      {selectedRelease.release.timings.detection_delay_seconds} s
+                    </p>
+                  )}
                   {selectedRelease.release.timings.recovery_verification_seconds !== undefined && (
                     <p>
                       <strong>Recovery verification:</strong>{' '}
                       {selectedRelease.release.timings.recovery_verification_seconds} s
                     </p>
                   )}
+                  {selectedRelease.release.smoke_record_id && (
+                    <p className="field-hint">
+                      Smoke check record (synthetic):{' '}
+                      <code>{selectedRelease.release.smoke_record_id}</code>
+                    </p>
+                  )}
 
                   {rollbackPreview && canMutate && (
                     <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.75rem', marginTop: '0.75rem' }}>
-                      <h3 style={{ margin: '0 0 0.4rem', fontSize: '0.95rem' }}>Manual rollback</h3>
+                      <div className="action-row" style={{ justifyContent: 'space-between', marginBottom: '0.4rem' }}>
+                        <h3 style={{ margin: 0, fontSize: '0.95rem' }}>Rollback review</h3>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => void loadReleaseDetail(selectedRelease.release.release_id)}
+                        >
+                          Refresh state
+                        </button>
+                      </div>
                       <p className="field-hint">
                         Target: {rollbackPreview.target_release_id || 'None'} · Schema:{' '}
-                        {rollbackPreview.compatibility_reason}
+                        {rollbackPreview.compatibility_reason} · Freshness: Gen {rollbackPreview.expected_generation}
+                        {rollbackPreview.checked_at ? ` (${rollbackPreview.checked_at.slice(11, 19)}Z)` : ''}
                       </p>
+                      {!rollbackPreview.schema_compatible && (
+                        <div className="alert alert-err" role="status">
+                          Rollback blocked: {rollbackPreview.compatibility_reason}
+                        </div>
+                      )}
+                      {rollbackPreview.already_at_target && (
+                        <p className="field-hint">
+                          Environment is already serving this known-good target; rollback action is disabled.
+                        </p>
+                      )}
+                      <div className="field" style={{ marginBottom: '0.6rem' }}>
+                        <label htmlFor="rb-reason-input">Rollback reason</label>
+                        <input
+                          id="rb-reason-input"
+                          value={rollbackReason}
+                          onChange={(e) => setRollbackReason(e.target.value)}
+                          placeholder="Reason for reverting to last working version"
+                        />
+                      </div>
                       <button
                         type="button"
                         className="btn btn-danger btn-sm"
-                        disabled={!rollbackPreview.schema_compatible || !rollbackPreview.target_release_id}
+                        disabled={
+                          !rollbackPreview.schema_compatible ||
+                          !rollbackPreview.target_release_id ||
+                          Boolean(rollbackPreview.already_at_target) ||
+                          !rollbackReason.trim()
+                        }
                         onClick={() =>
                           void handleRollback(
                             selectedRelease.release.environment,
@@ -980,7 +1036,9 @@ export function App() {
                           )
                         }
                       >
-                        Roll back to {shortDigest(rollbackPreview.target?.image_digest)}
+                        {rollbackPreview.already_at_target
+                          ? 'Already serving target'
+                          : `Roll back to ${shortDigest(rollbackPreview.target?.image_digest)}`}
                       </button>
                     </div>
                   )}

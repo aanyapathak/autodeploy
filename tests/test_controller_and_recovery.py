@@ -272,6 +272,8 @@ class ControllerAndRecoveryTests(unittest.TestCase):
         self.assertTrue(r_bad["recovery_verified"])
         self.assertEqual(r_bad["recovery_target_release_id"], r1["release_id"])
         self.assertEqual(r_bad["routed_digest"], DIGEST_V1)
+        self.assertIn("detection_delay_seconds", r_bad["timings"])
+        self.assertIn("recovery_verification_seconds", r_bad["timings"])
         # External route confirms v1-good is serving and pre-existing record still exists
         verified = run_smoke(ext_url, expected_digest=DIGEST_V1, pre_existing_id=durable["request_id"])
         self.assertEqual(verified["status"], "PASS")

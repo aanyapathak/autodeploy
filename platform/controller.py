@@ -167,9 +167,15 @@ class ReleaseController:
             "routed_state": routed,
             "target": target_art,
             "target_release_id": env_rec["last_good_release_id"],
+            "current_release_id": env_rec["current_release_id"],
+            "already_at_target": bool(
+                env_rec["last_good_release_id"]
+                and env_rec["current_release_id"] == env_rec["last_good_release_id"]
+            ),
             "schema_compatible": compat,
             "compatibility_reason": reason,
             "expected_generation": env_rec["generation"],
+            "checked_at": _utc_now(),
         }
 
     def submit_release(
@@ -762,6 +768,7 @@ class ReleaseController:
         idempotency_key=None,
         expected_generation=None,
         pre_existing_record_id=None,
+        reason=None,
         smoke_timeout=2.0,
         test_hooks=None,
     ):
@@ -776,14 +783,19 @@ class ReleaseController:
                 "stale_rollback_review",
                 f"Environment {environment} generation changed from {expected_generation} to {env_rec['generation']}",
                 status_code=409,
+                details={
+                    "expected_generation": int(expected_generation),
+                    "current_generation": int(env_rec["generation"]),
+                    "current_release_id": env_rec["current_release_id"],
+                },
             )
 
         target_art = self.store.get_artifact(env_rec["last_good_artifact_id"])
         adapter = self._adapter_for(env_rec)
         live_schema = self._live_app_schema_version(env_rec, adapter)
-        compat, reason = check_schema_compatibility(target_art["compatible_schema_range"], live_schema)
+        compat, compat_reason = check_schema_compatibility(target_art["compatible_schema_range"], live_schema)
         if not compat:
-            raise ControllerError("incompatible_schema_rollback", f"Rollback rejected: {reason}", 409)
+            raise ControllerError("incompatible_schema_rollback", f"Rollback rejected: {compat_reason}", 409)
 
         payload_hash = hashlib.sha256(
             json.dumps({"action": "rollback", "environment": environment, "target_release": env_rec["last_good_release_id"]}, sort_keys=True).encode("utf-8")
@@ -855,13 +867,14 @@ class ReleaseController:
             elapsed = round(time.monotonic() - t0, 3)
             gates.append({"gate": "rollback_verification", "status": "PASS", "detail": f"Verified {target_art['image_digest'][:19]}...", "duration_ms": round(elapsed * 1000, 2)})
             logs.append({"ts": _utc_now(), "message": f"Manual rollback verified to {env_rec['last_good_release_id']}"})
+            resolved_reason = (reason or "").strip()[:200] or "Operator-triggered verified rollback"
             self.store.update_release(
                 release_id,
                 routed_digest=target_art["image_digest"],
                 routed_slot=rb_res.get("routed_slot"),
                 recovery_target_release_id=env_rec["last_good_release_id"],
                 recovery_verified=True,
-                rollback_reason="Operator-triggered verified rollback",
+                rollback_reason=resolved_reason,
                 smoke_record_id=rb_smoke["request_id"],
                 timings={"recovery_verification_seconds": elapsed, "total_seconds": elapsed},
                 gates=gates,

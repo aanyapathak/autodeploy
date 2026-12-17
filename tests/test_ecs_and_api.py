@@ -158,6 +158,40 @@ class EcsAndApiTests(unittest.TestCase):
             self.assertEqual(stale_attempt.status_code, 409)
             self.assertEqual(stale_attempt.json()["error"], "stale_deployment_review")
 
+            # Rollback preview freshness + stale rollback rejected + custom reason persisted
+            rb_prev = client.post(
+                "/api/rollback/preview",
+                json={"environment": "test-site"},
+                headers={"X-CSRF-Token": op_csrf},
+            ).json()
+            self.assertIn("checked_at", rb_prev)
+            self.assertTrue(rb_prev["already_at_target"])
+            stale_rb = client.post(
+                "/api/rollback",
+                json={"environment": "test-site", "expected_generation": stale_gen, "reason": "stale"},
+                headers={"X-CSRF-Token": op_csrf},
+            )
+            self.assertEqual(stale_rb.status_code, 409)
+            self.assertEqual(stale_rb.json()["error"], "stale_rollback_review")
+            ok_rb = client.post(
+                "/api/rollback",
+                json={
+                    "environment": "test-site",
+                    "expected_generation": rb_prev["expected_generation"],
+                    "reason": "Prompt 4 verified rollback check",
+                },
+                headers={"X-CSRF-Token": op_csrf},
+            )
+            self.assertEqual(ok_rb.status_code, 201)
+            self.assertEqual(ok_rb.json()["release"]["status"], "ROLLED_BACK")
+            self.assertEqual(ok_rb.json()["release"]["rollback_reason"], "Prompt 4 verified rollback check")
+            # Re-promote v2-good so restore check sees DIGEST_2
+            client.post(
+                "/api/deploy",
+                json={"environment": "test-site", "artifact_id": "app-v2-good", "expected_generation": rb_prev["expected_generation"] + 1},
+                headers={"X-CSRF-Token": op_csrf},
+            )
+
             # 3. Admin exports backup and restores into a separate DB without triggering a rollout
             adm_csrf = self._login(client, "admin", "AdminPass!2026")
             snap = client.post("/api/operations/backup", headers={"X-CSRF-Token": adm_csrf}).json()
