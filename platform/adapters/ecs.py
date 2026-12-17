@@ -168,6 +168,7 @@ class EcsFargateAdapter(DeploymentAdapter):
         return {
             "slot": f"ecs-rev-{_extract_revision(new_td_arn) or 'new'}",
             "task_definition_arn": new_td_arn,
+            "planned_digest": artifact["image_digest"],
             "pinned_image": pinned_image,
             "previous_task_definition_arn": current_task_arn,
             "candidate_url": target_cfg.alb_url,
@@ -196,9 +197,18 @@ class EcsFargateAdapter(DeploymentAdapter):
         rollout_state = primary.get("rolloutState", "IN_PROGRESS")
         if rollout_state == "FAILED":
             raise AdapterError(f"ECS circuit breaker reported deployment failure: {primary.get('rolloutStateReason')}")
+        routed = self.read_routed_state(environment)
+        planned = candidate_handle.get("planned_digest")
+        observed = routed.get("routed_digest")
+        if planned and observed and observed != planned:
+            raise AdapterError(
+                f"ECS convergence identity mismatch: planned {planned}, observed {observed}"
+            )
         return {
             "routed_slot": candidate_handle["slot"],
             "task_definition_arn": candidate_handle["task_definition_arn"],
+            "planned_digest": planned,
+            "observed_digest": observed,
             "rollout_state": rollout_state,
             "external_url": target_cfg.alb_url,
         }
@@ -211,9 +221,20 @@ class EcsFargateAdapter(DeploymentAdapter):
         svc = self._describe_active_service(target_cfg)
         deployments = svc.get("deployments") or []
         primary = next((d for d in deployments if d.get("status") == "PRIMARY"), {})
-        # Respect ECS circuit breaker if ECS already initiated automatic rollback to the previous image!
-        if primary.get("rolloutState") == "FAILED":
-            pass
+        routed = self.read_routed_state(environment)
+        # Reconcile with ECS circuit breaker if ECS already reverted the active task definition to previous_artifact.
+        if (
+            routed.get("routed_digest") == previous_artifact["image_digest"]
+            and primary.get("rolloutState") in {"COMPLETED", "FAILED"}
+        ):
+            return {
+                "routed_slot": routed.get("routed_slot"),
+                "task_definition_arn": routed.get("task_definition_arn"),
+                "planned_digest": previous_artifact["image_digest"],
+                "observed_digest": routed.get("routed_digest"),
+                "reconciled_circuit_breaker": True,
+                "external_url": target_cfg.alb_url,
+            }
         handle = self.deploy_candidate(environment, previous_artifact, lease_token, lease_generation)
         return self.switch_route(environment, handle, lease_token, lease_generation)
 

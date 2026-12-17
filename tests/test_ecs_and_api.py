@@ -19,9 +19,12 @@ class FakeEcsClient:
         self.account = account
         self.region = region
         self.active_rev = active_rev
+        self.next_rev = active_rev
         self.circuit_fail = circuit_fail
         self.registered = []
         self.updated = []
+        self.service_task_def = f"arn:aws:ecs:{region}:{account}:task-definition/launchcontrol-api-demo:{active_rev}"
+        self.td_digests = {self.service_task_def: DIGEST_1}
 
     def get_caller_identity(self):
         return {"Account": self.account, "Region": self.region, "Arn": f"arn:aws:sts::{self.account}:assumed-role/ci/run"}
@@ -32,35 +35,41 @@ class FakeEcsClient:
                 {
                     "serviceName": services[0],
                     "status": "ACTIVE",
-                    "taskDefinition": f"arn:aws:ecs:{self.region}:{self.account}:task-definition/launchcontrol-api-demo:{self.active_rev}",
+                    "taskDefinition": self.service_task_def,
                     "deployments": [{"status": "PRIMARY", "rolloutState": "COMPLETED"}],
                 }
             ]
         }
 
     def describe_task_definition(self, task_definition):
+        digest = self.td_digests.get(task_definition, DIGEST_1)
         return {
             "taskDefinition": {
                 "taskDefinitionArn": task_definition,
                 "containerDefinitions": [
-                    {"name": "app", "image": f"{self.account}.dkr.ecr.{self.region}.amazonaws.com/launchcontrol-api@{DIGEST_1}"}
+                    {"name": "app", "image": f"{self.account}.dkr.ecr.{self.region}.amazonaws.com/launchcontrol-api@{digest}"}
                 ],
             }
         }
 
     def register_task_definition(self, **kwargs):
-        self.active_rev += 1
-        arn = f"arn:aws:ecs:{self.region}:{self.account}:task-definition/{kwargs['family']}:{self.active_rev}"
+        self.next_rev += 1
+        arn = f"arn:aws:ecs:{self.region}:{self.account}:task-definition/{kwargs['family']}:{self.next_rev}"
+        img = kwargs["containerDefinitions"][0]["image"]
+        if "@" in img:
+            self.td_digests[arn] = img.split("@", 1)[1]
         self.registered.append({"arn": arn, **kwargs})
         return {"taskDefinition": {"taskDefinitionArn": arn}}
 
     def update_service(self, **kwargs):
         self.updated.append(kwargs)
         state = "FAILED" if self.circuit_fail else "COMPLETED"
+        if not self.circuit_fail:
+            self.service_task_def = kwargs["taskDefinition"]
         return {
             "service": {
                 "serviceName": kwargs["service"],
-                "taskDefinition": kwargs["taskDefinition"],
+                "taskDefinition": self.service_task_def,
                 "deployments": [
                     {
                         "status": "PRIMARY",
@@ -256,12 +265,21 @@ class EcsAndApiTests(unittest.TestCase):
         self.assertIn("@" + DIGEST_2, handle["pinned_image"])
         switched = adapter.switch_route("demo-ecs", handle, lease["lease_token"], lease["generation"])
         self.assertEqual(switched["rollout_state"], "COMPLETED")
+        self.assertEqual(switched["planned_digest"], DIGEST_2)
+        self.assertEqual(switched["observed_digest"], DIGEST_2)
 
-        # Circuit-breaker failure surfaced truthfully
-        cb_adapter = EcsFargateAdapter(store, client=FakeEcsClient(circuit_fail=True))
+        # Circuit-breaker failure surfaced truthfully, and rollback reconciles if ECS already reverted to DIGEST_1
+        cb_client = FakeEcsClient(circuit_fail=True)
+        cb_adapter = EcsFargateAdapter(store, client=cb_client)
         cb_handle = cb_adapter.deploy_candidate("demo-ecs", art, lease["lease_token"], lease["generation"])
         with self.assertRaises(Exception):
             cb_adapter.switch_route("demo-ecs", cb_handle, lease["lease_token"], lease["generation"])
+        prev_art = {"artifact_id": "v1-good", "image_digest": DIGEST_1, "configuration_version": "cfg-1"}
+        updates_before = len(cb_client.updated)
+        reconciled_rb = cb_adapter.rollback_to_previous("demo-ecs", prev_art, lease["lease_token"], lease["generation"])
+        self.assertTrue(reconciled_rb["reconciled_circuit_breaker"])
+        self.assertEqual(reconciled_rb["observed_digest"], DIGEST_1)
+        self.assertEqual(len(cb_client.updated), updates_before)
 
 
 if __name__ == "__main__":
