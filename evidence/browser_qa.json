@@ -1,0 +1,12 @@
+{
+  "base_url": "http://127.0.0.1:49750",
+  "console_errors": [],
+  "page_errors": [],
+  "steps": [
+    "Desktop overview loaded for operator",
+    "Side-by-side deploy preview rendered for broken candidate",
+    "Broken release auto-rolled back and verified externally; outcome displayed above logs",
+    "Page reload on deep Release Detail route preserved UI state",
+    "Mobile 390px viewer journey, navigation menu, and stacked release detail verified"
+  ]
+}

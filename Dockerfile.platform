@@ -1,0 +1,12 @@
+FROM python:3.13.18-slim-bookworm
+WORKDIR /srv
+COPY requirements.lock ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt && useradd --uid 10001 --create-home appuser
+COPY app ./app
+COPY platform ./platform
+COPY web/dist ./web/dist
+RUN mkdir -p /srv/data && chown -R 10001:10001 /srv/data
+USER 10001:10001
+ENV PYTHONUNBUFFERED=1 LAUNCHCONTROL_DATA_DIR=/srv/data/runtime LAUNCHCONTROL_HOST=0.0.0.0 LAUNCHCONTROL_PORT=8000
+EXPOSE 8000
+CMD ["python", "-m", "platform.server"]

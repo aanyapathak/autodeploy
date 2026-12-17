@@ -1,0 +1,38 @@
+services:
+  control-db:
+    image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_USER: launchcontrol
+      POSTGRES_PASSWORD: ${CONTROL_DB_PASSWORD:-local-control-dev-only}
+      POSTGRES_DB: launchcontrol
+    volumes:
+      - control-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U launchcontrol -d launchcontrol"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  control-plane:
+    build:
+      context: .
+      dockerfile: Dockerfile.platform
+    ports:
+      - "127.0.0.1:${PLATFORM_BIND_PORT:-8000}:8000"
+    environment:
+      LAUNCHCONTROL_DATABASE_URL: postgresql://launchcontrol:${CONTROL_DB_PASSWORD:-local-control-dev-only}@control-db:5432/launchcontrol
+      LAUNCHCONTROL_TRUSTED_ORIGINS: ${LAUNCHCONTROL_TRUSTED_ORIGINS:-http://127.0.0.1:8000,http://localhost:8000}
+    volumes:
+      - runtime-data:/srv/data
+    depends_on:
+      control-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  control-data:
+  runtime-data:

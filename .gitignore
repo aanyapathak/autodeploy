@@ -5,3 +5,8 @@ __pycache__/
 data/
 *.sqlite3*
 evidence/local-*.json
+web/node_modules/
+web/dist/
+.terraform/
+*.tfstate*
+*.tfplan

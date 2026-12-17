@@ -1,0 +1,148 @@
+{
+  "cohort": "local_two_slot_disposable_benchmark",
+  "target_profile": "local_two_slot",
+  "successful_releases_count": 10,
+  "successful_releases_passed": 10,
+  "failed_releases_count": 5,
+  "recovered_count": 4,
+  "recovery_failed_count": 1,
+  "deploy_time_seconds": {
+    "p50": 0.44,
+    "p95": 0.479,
+    "max": 0.479
+  },
+  "recovery_verification_seconds": {
+    "p50": 0.084,
+    "p95": 0.148,
+    "max": 0.148
+  },
+  "background_load": {
+    "total_requests": 216,
+    "error_count": 0,
+    "error_rate": 0.0
+  },
+  "success_runs": [
+    {
+      "run": 1,
+      "release_id": "rel-b87342ff0594",
+      "artifact_id": "v2",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.372
+    },
+    {
+      "run": 2,
+      "release_id": "rel-1625fd213d8d",
+      "artifact_id": "v1",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.471
+    },
+    {
+      "run": 3,
+      "release_id": "rel-280840993553",
+      "artifact_id": "v2",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.449
+    },
+    {
+      "run": 4,
+      "release_id": "rel-b21999bec342",
+      "artifact_id": "v1",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.393
+    },
+    {
+      "run": 5,
+      "release_id": "rel-59a555aa9d1b",
+      "artifact_id": "v2",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.479
+    },
+    {
+      "run": 6,
+      "release_id": "rel-424c444ecbbc",
+      "artifact_id": "v1",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.437
+    },
+    {
+      "run": 7,
+      "release_id": "rel-a3b1e0629f30",
+      "artifact_id": "v2",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.443
+    },
+    {
+      "run": 8,
+      "release_id": "rel-647b2f40f927",
+      "artifact_id": "v1",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.396
+    },
+    {
+      "run": 9,
+      "release_id": "rel-bc03b3d33c61",
+      "artifact_id": "v2",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.472
+    },
+    {
+      "run": 10,
+      "release_id": "rel-7f404340488d",
+      "artifact_id": "v1",
+      "status": "SUCCEEDED",
+      "deploy_seconds": 0.397
+    }
+  ],
+  "failure_runs": [
+    {
+      "scenario": "business_failure_green_liveness",
+      "release_id": "rel-db3f223f4374",
+      "status": "ROLLED_BACK",
+      "failed_gate": "business_smoke_test",
+      "recovery_verified": true,
+      "detection_delay_seconds": 0.292,
+      "recovery_verification_seconds": 0.101,
+      "total_seconds": 0.463
+    },
+    {
+      "scenario": "readiness_failure",
+      "release_id": "rel-2a057ff90e1e",
+      "status": "ROLLED_BACK",
+      "failed_gate": "readiness_probe",
+      "recovery_verified": true,
+      "detection_delay_seconds": 0.24,
+      "recovery_verification_seconds": 0.148,
+      "total_seconds": 0.46
+    },
+    {
+      "scenario": "startup_failure",
+      "release_id": "rel-5961c1c88916",
+      "status": "ROLLED_BACK",
+      "failed_gate": "deployment_stability",
+      "recovery_verified": true,
+      "detection_delay_seconds": 0.163,
+      "recovery_verification_seconds": 0.067,
+      "total_seconds": 0.315
+    },
+    {
+      "scenario": "slow_response_timeout",
+      "release_id": "rel-a4d34d2fdddd",
+      "status": "ROLLED_BACK",
+      "failed_gate": "business_smoke_test",
+      "recovery_verified": true,
+      "detection_delay_seconds": 0.188,
+      "recovery_verification_seconds": 0.065,
+      "total_seconds": 0.327
+    },
+    {
+      "scenario": "recovery_itself_fails",
+      "release_id": "rel-2df5bbc47772",
+      "status": "RECOVERY_FAILED",
+      "failed_gate": "business_smoke_test",
+      "recovery_verified": false,
+      "detection_delay_seconds": 0.311,
+      "recovery_verification_seconds": 0.468,
+      "total_seconds": 0.863
+    }
+  ]
+}

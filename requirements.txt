@@ -1,2 +1,10 @@
-# Only needed for PostgreSQL; local SQLite path uses Python's standard library.
-psycopg[binary]>=3.2,<4
+# Pinned runtime and ASGI dependencies for LaunchControl reference app and platform
+fastapi==0.141.1
+uvicorn==0.52.4
+starlette==1.6.0
+pydantic==2.13.5
+httpx==0.28.1
+PyYAML==6.0.3
+jsonschema==4.26.0
+python-multipart==0.0.32
+psycopg[binary]==3.3.9

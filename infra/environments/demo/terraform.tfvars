@@ -1,0 +1,6 @@
+aws_account_id       = "123456789012"
+aws_region           = "us-east-1"
+environment          = "demo"
+ecr_repository_url   = "123456789012.dkr.ecr.us-east-1.amazonaws.com/launchcontrol-api"
+initial_image_digest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+acm_certificate_arn  = "arn:aws:acm:us-east-1:123456789012:certificate/REPLACE-WITH-DEMO-CERT"

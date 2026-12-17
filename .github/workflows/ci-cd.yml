@@ -1,0 +1,87 @@
+name: LaunchControl CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment (staging or demo)
+        required: true
+        type: choice
+        options: [staging, demo]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Application, Platform & IaC Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@49933ea5288caeca864211e84af33f7d68430444 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.lock
+      - name: Install and build frontend
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - name: Run unit, controller, ASGI, and contract suites
+        env:
+          RUN_POSTGRES_INTEGRATION: '0'
+        run: python -m unittest discover -s tests -v
+
+  terraform-check:
+    name: Terraform Format & Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.10.5'
+      - name: Format check
+        run: terraform fmt -check -recursive infra/
+      - name: Validate staging and demo configurations
+        run: |
+          terraform -chdir=infra/environments/staging init -backend=false
+          terraform -chdir=infra/environments/staging validate
+          terraform -chdir=infra/environments/demo init -backend=false
+          terraform -chdir=infra/environments/demo validate
+
+  build-and-promote:
+    name: Build Once & Promote Immutable Digest
+    if: github.event_name == 'workflow_dispatch'
+    needs: [validate, terraform-check]
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: aws-actions/configure-aws-credentials@ece33b6ca8d3804e17d7f2e1654c87960d2367b3 # v4.1.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@062b18b96a7aff071d4dc91bc00c4c1a7945b076 # v2.0.1
+        id: login-ecr
+      - name: Build, push, and resolve immutable manifest digest
+        id: build
+        run: |
+          IMAGE="${{ steps.login-ecr.outputs.registry }}/launchcontrol-api"
+          docker build -t "$IMAGE:${{ github.sha }}" .
+          docker push "$IMAGE:${{ github.sha }}"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:${{ github.sha }}" | cut -d@ -f2)
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+      - name: Write verified release manifest
+        run: |
+          python -c "import json; from platform.artifacts import build_release_manifest; m = build_release_manifest(artifact_id='ci-${{ github.sha }}', image_digest='${{ steps.build.outputs.digest }}', digest_source='registry_manifest', configuration_version='cfg-${{ github.run_number }}', schema_version=2, environment='${{ inputs.environment }}', commit_sha='${{ github.sha }}'); print(json.dumps(m, indent=2))" > release-manifest.json
